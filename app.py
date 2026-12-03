@@ -218,7 +218,7 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
         posts_html = '      <p class="empty">Belum ada post.</p>'
 
     if not show_admin_link:
-        template = template.replace('<a class="nav-link muted" href="/admin">Write</a>', "")
+        template = template.replace('<a class="nav-link muted" href="/admin/">Write</a>', "")
 
     rendered = (
         template.replace("{{NAME}}", author)

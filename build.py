@@ -1,14 +1,27 @@
 #!/usr/bin/env python3
 """Build static site into _site/ from app.py + posts/*.md for GitHub Pages."""
 
-from pathlib import Path
+import html
 import shutil
+from pathlib import Path
 
-from app import POSTS_DIR, render_index, render_post_page, render_posts_page
+from app import POSTS_DIR, PROFILE, STATIC_DIR, TEMPLATES_DIR, render_index, render_post_page, render_posts_page
 from blog import list_posts
 
 CUSTOM_DOMAIN = "kafyx3.loc.cc"
+GITHUB_REPO = "kafyx-3/kafyx-3"
 OUT_DIR = Path(__file__).resolve().parent / "_site"
+
+
+def render_static_admin() -> bytes:
+    template = (TEMPLATES_DIR / "admin_static.html").read_text(encoding="utf-8")
+    css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
+    rendered = (
+        template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{STYLE}}", css)
+        .replace("{{REPO}}", html.escape(GITHUB_REPO))
+    )
+    return rendered.encode("utf-8")
 
 
 def main() -> None:
@@ -19,10 +32,10 @@ def main() -> None:
     # Home
     (OUT_DIR / "index.html").write_bytes(render_index())
 
-    # Blog index
+    # Blog index (keep Write -> /admin/ link active!)
     posts_out = OUT_DIR / "posts"
     posts_out.mkdir(parents=True, exist_ok=True)
-    (posts_out / "index.html").write_bytes(render_posts_page(show_admin_link=False))
+    (posts_out / "index.html").write_bytes(render_posts_page(show_admin_link=True))
 
     # Individual posts
     posts = list_posts(POSTS_DIR)
@@ -31,9 +44,14 @@ def main() -> None:
         post_dir.mkdir(parents=True, exist_ok=True)
         (post_dir / "index.html").write_bytes(render_post_page(post))
 
+    # Static Admin UI powered by GitHub Contents API
+    admin_out = OUT_DIR / "admin"
+    admin_out.mkdir(parents=True, exist_ok=True)
+    (admin_out / "index.html").write_bytes(render_static_admin())
+
     (OUT_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
     (OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"Built _site/ with {len(posts)} post(s) for {CUSTOM_DOMAIN}")
+    print(f"Built _site/ with {len(posts)} post(s) + /admin/ for {CUSTOM_DOMAIN}")
 
 
 if __name__ == "__main__":
