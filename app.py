@@ -451,6 +451,11 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
     if route == "/sitemap.xml" and method in ("GET", "HEAD"):
         return _respond(start_response, "200 OK", render_sitemap(), "application/xml; charset=utf-8", head_only)
 
+    if route.startswith("/google") and route.endswith(".html") and "/" not in route.lstrip("/") and method in ("GET", "HEAD"):
+        target = (BASE_DIR / route.lstrip("/")).resolve()
+        if target.is_relative_to(BASE_DIR.resolve()) and target.is_file():
+            return _respond(start_response, "200 OK", target.read_bytes(), "text/html; charset=utf-8", head_only)
+
     # --- Public Pages ---
     if route in ("/", "/index.html", "/api/index", "/api/index.py") and method in ("GET", "HEAD"):
         return _respond(start_response, "200 OK", render_index(), "text/html; charset=utf-8", head_only)

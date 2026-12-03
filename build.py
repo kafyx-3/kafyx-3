@@ -59,9 +59,11 @@ def main() -> None:
     admin_out.mkdir(parents=True, exist_ok=True)
     (admin_out / "index.html").write_bytes(render_static_admin())
 
-    # SEO files
+    # SEO & Google Search Console verification files
     (OUT_DIR / "robots.txt").write_bytes(render_robots())
     (OUT_DIR / "sitemap.xml").write_bytes(render_sitemap())
+    for verify_file in Path(__file__).resolve().parent.glob("google*.html"):
+        shutil.copy2(verify_file, OUT_DIR / verify_file.name)
 
     (OUT_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
     (OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")
