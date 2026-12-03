@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: kafyx-3-portfolio
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:application --bind 0.0.0.0:$PORT
