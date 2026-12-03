@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Posts — {{NAME}}</title>
+  <style>
+{{STYLE}}
+  </style>
+</head>
+<body class="page-medium">
+  <header class="medium-topbar">
+    <div class="medium-topbar-inner">
+      <a class="medium-brand" href="/">{{NAME}}</a>
+      <nav class="medium-nav">
+        <a class="nav-link" href="/posts/">Posts</a>
+        <a class="nav-link muted" href="/admin">Write</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="medium-feed">
+    <div class="feed-header">
+      <h1 class="feed-title">Stories</h1>
+      <p class="feed-sub">Catatan web dev, scraping, dan cyber security.</p>
+    </div>
+
+    <section class="story-list">
+{{POSTS_HTML}}
+    </section>
+  </main>
+</body>
+</html>

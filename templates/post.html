@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{POST_TITLE}} — {{NAME}}</title>
+  <style>
+{{STYLE}}
+  </style>
+</head>
+<body class="page-medium">
+  <header class="medium-topbar">
+    <div class="medium-topbar-inner">
+      <a class="medium-brand" href="/">{{NAME}}</a>
+      <nav class="medium-nav">
+        <a class="nav-link" href="/posts/">All Posts</a>
+        <a class="nav-link muted" href="{{GITHUB_URL}}" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="medium-article-wrap">
+    <article class="medium-article">
+      <header class="medium-article-header">
+        <h1 class="medium-title">{{POST_TITLE}}</h1>
+        <p class="medium-subtitle">{{POST_SUMMARY}}</p>
+
+        <div class="medium-byline">
+          <div class="byline-avatar" aria-hidden="true">{{AUTHOR_INITIAL}}</div>
+          <div class="byline-meta">
+            <span class="byline-author">{{NAME}}</span>
+            <span class="byline-info">{{READ_TIME}} &middot; {{POST_DATE}}</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="medium-body">
+{{POST_BODY}}
+      </div>
+
+      <footer class="medium-footer">
+        <a class="nav-link" href="/posts/">&larr; Back to all posts</a>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>

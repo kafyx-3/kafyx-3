@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — {{NAME}}</title>
+  <style>
+{{STYLE}}
+  </style>
+</head>
+<body class="page-doc">
+  <div class="doc-shell">
+    <nav class="doc-nav">
+      <div class="nav-group">
+        <a class="nav-link" href="/">&larr; {{NAME}}</a>
+        <a class="nav-link muted" href="/posts/">Posts</a>
+      </div>
+      <form method="post" action="/admin/logout">
+        <button class="link-btn muted" type="submit">Logout</button>
+      </form>
+    </nav>
+
+    <header class="doc-header">
+      <h1 class="doc-title">{{FORM_HEADING}}</h1>
+      <p class="doc-sub">Tulis post pakai Markdown. Tersimpan langsung di folder <code>posts/</code>.</p>
+    </header>
+
+{{NOTICE_HTML}}
+
+    <form class="form admin-form" method="post" action="/admin/posts">
+      <label class="field">
+        <span>Title</span>
+        <input type="text" name="title" value="{{EDIT_TITLE}}" placeholder="Judul post" required />
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Slug (opsional)</span>
+          <input type="text" name="slug" value="{{EDIT_SLUG}}" placeholder="otomatis-dari-judul" />
+        </label>
+        <label class="field">
+          <span>Date</span>
+          <input type="date" name="date" value="{{EDIT_DATE}}" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Summary (opsional)</span>
+        <input type="text" name="summary" value="{{EDIT_SUMMARY}}" placeholder="Ringkasan singkat post" />
+      </label>
+
+      <label class="field">
+        <span>Content (Markdown)</span>
+        <textarea name="content" rows="10" placeholder="Tulis isi post di sini..." required>{{EDIT_CONTENT}}</textarea>
+      </label>
+
+      <div class="form-actions">
+        <button class="btn-solid" type="submit">{{SUBMIT_LABEL}}</button>
+{{CANCEL_HTML}}
+      </div>
+    </form>
+
+    <section class="admin-list">
+      <h2 class="section-heading">All Posts ({{POST_COUNT}})</h2>
+      <div class="post-list">
+{{ADMIN_POSTS_HTML}}
+      </div>
+    </section>
+  </div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — {{NAME}}</title>
+  <style>
+{{STYLE}}
+  </style>
+</head>
+<body class="page-home">
+  <main class="auth-box">
+    <a class="nav-link muted" href="/">&larr; {{NAME}}</a>
+    <h1 class="auth-title">Admin Login</h1>
+{{ERROR_HTML}}
+    <form class="form" method="post" action="/admin/login">
+      <label class="field">
+        <span>Username</span>
+        <input type="text" name="username" required autocomplete="username" autofocus />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <button class="btn-solid" type="submit">Sign In</button>
+    </form>
+  </main>
+</body>
+</html>
