@@ -1,6 +1,8 @@
 ---
 title: Google Bersih-Bersih Massal Akun AI Pro Diskon, 3 Desember 2026
 date: 2026-12-03
+created_at: 2026-12-03T12:59:58Z
+tags: ai, news
 summary: Hari ini Google mencabut massal akun Google AI Pro diskon, termasuk Turki 30 persen, inject, dan Ultra 20x. Ada yang refund, ada yang tidak.
 ---
 

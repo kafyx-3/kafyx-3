@@ -1,6 +1,8 @@
 ---
 title: AI Gratis Terbaru 3 Desember 2026, DeepSeek V4.1 Flash, ModelScope, dan Lainnya
 date: 2026-12-03
+created_at: 2026-12-03T15:42:09Z
+tags: ai, freebies
 summary: Rangkuman penawaran AI gratis terbaru 3 Desember 2026, DeepSeek V4.1 Flash gratis di Workbuddy, notebook gratis ModelScope, Flint 1.1, Mistral Large, Inkling 2 Mini, dan GLM 5.3.
 ---
 

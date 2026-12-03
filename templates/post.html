@@ -38,6 +38,7 @@
   <main class="medium-article-wrap">
     <article class="medium-article">
       <header class="medium-article-header">
+{{POST_TAGS_HTML}}
         <h1 class="medium-title">{{POST_TITLE}}</h1>
         <p class="medium-subtitle">{{POST_SUMMARY}}</p>
 
@@ -63,6 +64,8 @@
     </article>
   </main>
 
+  <button class="back-top" id="back-to-top" type="button" aria-label="Back to top" title="Back to top">&uarr;</button>
+
   <script>
   (() => {
     const toggle = document.getElementById("theme-toggle");
@@ -86,14 +89,19 @@
     });
     renderIcon();
 
-    // Reading progress bar
+    // Reading progress bar + back-to-top button
     const bar = document.getElementById("read-progress");
+    const backTop = document.getElementById("back-to-top");
     function updateProgress() {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
       bar.style.width = pct + "%";
+      if (backTop) backTop.classList.toggle("visible", window.scrollY > 320);
     }
     window.addEventListener("scroll", updateProgress, { passive: true });
+    if (backTop) {
+      backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    }
     updateProgress();
 
     // Copy link button

@@ -63,6 +63,11 @@
       </div>
 
       <label class="field">
+        <span>Tags (opsional, pisahkan koma)</span>
+        <input type="text" id="post-tags" name="tags" placeholder="ai, freebies, security" />
+      </label>
+
+      <label class="field">
         <span>Summary (opsional)</span>
         <input type="text" id="post-summary" name="summary" placeholder="Ringkasan singkat post" />
       </label>
@@ -107,6 +112,7 @@
     const titleEl = document.getElementById("post-title");
     const slugEl = document.getElementById("post-slug");
     const dateEl = document.getElementById("post-date");
+    const tagsEl = document.getElementById("post-tags");
     const summaryEl = document.getElementById("post-summary");
     const contentEl = document.getElementById("post-content");
     const publishBtn = document.getElementById("publish-btn");
@@ -185,11 +191,13 @@
       return { meta, body: text.slice(end + 5).trim() };
     }
 
-    function buildMarkdown(title, postDate, createdAt, summary, content) {
+    function buildMarkdown(title, postDate, createdAt, tags, summary, content) {
       const cleanSummary = (summary || "").replace(/\n/g, " ").trim();
       const cleanTitle = title.replace(/\n/g, " ").trim();
+      const cleanTags = (tags || "").replace(/\n/g, " ").trim();
       const ts = createdAt || new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-      return `---\ntitle: ${cleanTitle}\ndate: ${postDate}\ncreated_at: ${ts}\nsummary: ${cleanSummary}\n---\n\n${content.trim()}\n`;
+      const tagsLine = cleanTags ? `tags: ${cleanTags}\n` : "";
+      return `---\ntitle: ${cleanTitle}\ndate: ${postDate}\ncreated_at: ${ts}\n${tagsLine}summary: ${cleanSummary}\n---\n\n${content.trim()}\n`;
     }
 
     function resetForm() {
@@ -202,6 +210,7 @@
       slugEl.value = "";
       slugEl.readOnly = false;
       dateEl.value = todayIso();
+      tagsEl.value = "";
       summaryEl.value = "";
       contentEl.value = "";
     }
@@ -283,6 +292,7 @@
       slugEl.value = slug;
       slugEl.readOnly = true;
       dateEl.value = meta.date || todayIso();
+      tagsEl.value = meta.tags || "";
       summaryEl.value = meta.summary || "";
       contentEl.value = body;
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -368,6 +378,7 @@
       const title = titleEl.value.trim();
       const slug = slugify(slugEl.value.trim() || title);
       const postDate = dateEl.value || todayIso();
+      const tags = tagsEl.value.trim();
       const summary = summaryEl.value.trim();
       const content = contentEl.value.trim();
       if (!title || !content) return;
@@ -385,7 +396,7 @@
           }
         }
 
-        const markdown = buildMarkdown(title, postDate, editingCreatedAt, summary, content);
+        const markdown = buildMarkdown(title, postDate, editingCreatedAt, tags, summary, content);
         const body = {
           message: sha ? `Update post: ${slug}` : `Add post: ${slug}`,
           content: toBase64Utf8(markdown),

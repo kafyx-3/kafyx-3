@@ -264,6 +264,19 @@ def render_index() -> bytes:
             "description": PROFILE["description"],
         }
     )
+    posts = list_posts(POSTS_DIR)
+    if posts:
+        latest = posts[0]
+        latest_html = (
+            f'    <a class="latest-post" href="/posts/{html.escape(latest.slug)}/">\n'
+            f'      <span class="latest-label">Latest</span>\n'
+            f'      <span class="latest-title">{html.escape(latest.title)}</span>\n'
+            f'      <span class="latest-arrow">&rarr;</span>\n'
+            f"    </a>"
+        )
+    else:
+        latest_html = ""
+
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
         .replace("{{META_DESC}}", html.escape(PROFILE["description"]))
@@ -274,6 +287,7 @@ def render_index() -> bytes:
         .replace("{{ROLES}}", roles_html)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
         .replace("{{GITHUB_LABEL}}", html.escape(PROFILE["github_label"]))
+        .replace("{{LATEST_POST_HTML}}", latest_html)
     )
     return rendered.encode("utf-8")
 
@@ -293,14 +307,21 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
     author = html.escape(PROFILE["name"])
     initial = html.escape(PROFILE["name"][0].lower()) if PROFILE["name"] else "k"
 
+    all_tags: list[str] = []
     if posts:
         items = []
         for p in posts:
+            for t in p.tags:
+                if t not in all_tags:
+                    all_tags.append(t)
             summary_html = f'<p class="story-excerpt">{html.escape(p.summary)}</p>' if p.summary else ""
             read_time = html.escape(estimate_read_time(p.content))
             pretty_date = html.escape(_format_display_date(p.date))
+            tags_attr = html.escape(",".join(p.tags))
+            tag_pills = "".join(f'<span class="story-tag">{html.escape(t)}</span>' for t in p.tags)
+            foot_tags = f'<span class="story-tags">{tag_pills}</span>' if tag_pills else ""
             items.append(
-                f'      <a class="story-card" href="/posts/{html.escape(p.slug)}/">\n'
+                f'      <a class="story-card" href="/posts/{html.escape(p.slug)}/" data-tags="{tags_attr}">\n'
                 f'        <div class="story-author-row">\n'
                 f'          <span class="mini-avatar" aria-hidden="true">{initial}</span>\n'
                 f'          <span class="story-author">{author}</span>\n'
@@ -309,12 +330,22 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
                 f'        </div>\n'
                 f'        <h2 class="story-title">{html.escape(p.title)}</h2>\n'
                 f'        {summary_html}\n'
-                f'        <div class="story-foot">{read_time}</div>\n'
+                f'        <div class="story-foot"><span>{read_time}</span>{foot_tags}</div>\n'
                 f'      </a>'
             )
         posts_html = "\n".join(items)
     else:
         posts_html = '      <p class="empty">Belum ada post.</p>'
+
+    if all_tags:
+        chips = ['        <button class="tag-filter active" data-tag="all" type="button">All</button>']
+        for t in all_tags:
+            chips.append(
+                f'        <button class="tag-filter" data-tag="{html.escape(t)}" type="button">{html.escape(t)}</button>'
+            )
+        tag_filters_html = '      <div class="tag-bar" role="group" aria-label="Filter by tag">\n' + "\n".join(chips) + "\n      </div>"
+    else:
+        tag_filters_html = ""
 
     if not show_admin_link:
         template = template.replace('<a class="nav-link muted" href="/admin/">Write</a>', "")
@@ -337,6 +368,7 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
         .replace("{{BREADCRUMB_LD}}", breadcrumb_ld)
         .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
+        .replace("{{TAG_FILTERS_HTML}}", tag_filters_html)
         .replace("{{POSTS_HTML}}", posts_html)
     )
     return rendered.encode("utf-8")
@@ -392,6 +424,14 @@ def render_post_page(post: Post) -> bytes:
     else:
         related_html = ""
 
+    post_tags_html = (
+        '        <div class="article-tags">'
+        + "".join(f'<span class="story-tag">{html.escape(t)}</span>' for t in post.tags)
+        + "</div>"
+        if post.tags
+        else ""
+    )
+
     rendered = (
         template.replace("{{NAME}}", author)
         .replace("{{STYLE}}", css)
@@ -402,6 +442,7 @@ def render_post_page(post: Post) -> bytes:
         .replace("{{POST_DATE_ISO}}", html.escape(post.date))
         .replace("{{JSON_LD}}", post_ld)
         .replace("{{BREADCRUMB_LD}}", breadcrumb_ld)
+        .replace("{{POST_TAGS_HTML}}", post_tags_html)
         .replace("{{POST_TITLE}}", html.escape(post.title))
         .replace("{{POST_SUMMARY}}", html.escape(summary_text))
         .replace("{{POST_DATE}}", html.escape(_format_display_date(post.date)))
@@ -469,6 +510,7 @@ def render_admin_dashboard(edit_slug: str = "", notice: str = "", is_error: bool
         .replace("{{EDIT_TITLE}}", html.escape(editing.title if editing else ""))
         .replace("{{EDIT_SLUG}}", html.escape(editing.slug if editing else ""))
         .replace("{{EDIT_DATE}}", html.escape(editing.date if editing else date.today().isoformat()))
+        .replace("{{EDIT_TAGS}}", html.escape(", ".join(editing.tags) if editing else ""))
         .replace("{{EDIT_SUMMARY}}", html.escape(editing.summary if editing else ""))
         .replace("{{EDIT_CONTENT}}", html.escape(editing.content if editing else ""))
         .replace("{{SUBMIT_LABEL}}", "Update Post" if editing else "Publish Post")
@@ -639,6 +681,7 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
                 slug=form.get("slug", ""),
                 summary=form.get("summary", ""),
                 post_date=form.get("date", "") or None,
+                tags=form.get("tags", ""),
             )
         except ValueError as exc:
             return _respond(
@@ -693,6 +736,7 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
                     slug=data.get("slug", ""),
                     summary=data.get("summary", ""),
                     post_date=data.get("date", "") or None,
+                    tags=data.get("tags", ""),
                 )
             except (ValueError, json.JSONDecodeError) as exc:
                 return _respond_json(start_response, {"ok": False, "error": str(exc)}, "400 Bad Request")
@@ -726,6 +770,7 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
                     slug=slug,
                     summary=data.get("summary") if "summary" in data else (existing.summary if existing else ""),
                     post_date=data.get("date") or (existing.date if existing else None),
+                    tags=data.get("tags") if "tags" in data else (list(existing.tags) if existing else None),
                 )
             except (ValueError, json.JSONDecodeError) as exc:
                 return _respond_json(start_response, {"ok": False, "error": str(exc)}, "400 Bad Request")

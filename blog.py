@@ -20,6 +20,7 @@ class Post:
     summary: str
     content: str
     created_at: str = ""
+    tags: tuple[str, ...] = ()
 
     def to_dict(self, include_content: bool = True) -> dict:
         data = {
@@ -28,11 +29,24 @@ class Post:
             "date": self.date,
             "summary": self.summary,
             "created_at": self.created_at,
+            "tags": list(self.tags),
             "read_time": estimate_read_time(self.content),
         }
         if include_content:
             data["content"] = self.content
         return data
+
+
+def parse_tags(raw: str | list[str] | tuple[str, ...] | None) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    items = raw.split(",") if isinstance(raw, str) else list(raw)
+    seen: list[str] = []
+    for item in items:
+        clean = re.sub(r"\s+", " ", str(item).strip().lower())
+        if clean and len(clean) <= 28 and clean not in seen:
+            seen.append(clean)
+    return tuple(seen[:6])
 
 
 def estimate_read_time(markdown_text: str) -> str:
@@ -78,11 +92,13 @@ def _format_frontmatter(post: Post) -> str:
     safe_summary = post.summary.replace("\n", " ").strip()
     safe_date = post.date.replace("\n", " ").strip()
     created_line = f"created_at: {post.created_at.strip()}\n" if post.created_at else ""
+    tags_line = f"tags: {', '.join(post.tags)}\n" if post.tags else ""
     return (
         f"---\n"
         f"title: {safe_title}\n"
         f"date: {safe_date}\n"
         f"{created_line}"
+        f"{tags_line}"
         f"summary: {safe_summary}\n"
         f"---\n\n"
         f"{post.content.strip()}\n"
@@ -150,6 +166,7 @@ def get_post(posts_dir: Path, slug: str) -> Post | None:
         summary=meta.get("summary") or _extract_summary(body),
         content=body,
         created_at=meta.get("created_at", ""),
+        tags=parse_tags(meta.get("tags", "")),
     )
 
 
@@ -160,6 +177,7 @@ def save_post(
     slug: str | None = None,
     summary: str | None = None,
     post_date: str | None = None,
+    tags: str | list[str] | None = None,
 ) -> Post:
     clean_title = title.strip()
     if not clean_title:
@@ -186,6 +204,7 @@ def save_post(
         summary=final_summary,
         content=clean_content,
         created_at=created_at,
+        tags=parse_tags(tags),
     )
 
     posts_dir.mkdir(parents=True, exist_ok=True)
@@ -231,6 +250,14 @@ def _render_inline(text: str) -> str:
         return f"\x00TOK{len(tokens) - 1}\x00"
 
     escaped = re.sub(r"`([^`]+)`", lambda m: stash(f"<code>{m.group(1)}</code>"), escaped)
+
+    def render_image(match: re.Match[str]) -> str:
+        alt, url = match.group(1), match.group(2).strip()
+        if not re.match(r"^(https?://|/)", url, re.IGNORECASE):
+            return alt
+        return stash(f'<img src="{url}" alt="{alt}" loading="lazy" />')
+
+    escaped = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", render_image, escaped)
 
     def render_md_link(match: re.Match[str]) -> str:
         label, url = match.group(1), match.group(2).strip()
@@ -286,6 +313,36 @@ def render_markdown(markdown_text: str) -> str:
             out.append(f"<pre><code{cls}>{html.escape(chr(10).join(code_lines))}</code></pre>")
             continue
 
+        # Horizontal rule
+        if re.match(r"^([-*_])\1{2,}$", stripped):
+            out.append("<hr />")
+            i += 1
+            continue
+
+        # Markdown table
+        if (
+            "|" in stripped
+            and i + 1 < n
+            and re.match(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$", lines[i + 1].strip())
+        ):
+            def split_row(row_str: str) -> list[str]:
+                inner = row_str.strip().strip("|")
+                return [_render_inline(cell.strip()) for cell in inner.split("|")]
+
+            headers = split_row(lines[i])
+            i += 2
+            body_rows: list[list[str]] = []
+            while i < n and "|" in lines[i].strip() and lines[i].strip():
+                body_rows.append(split_row(lines[i]))
+                i += 1
+            thead = "".join(f"<th>{h}</th>" for h in headers)
+            tbody = "".join(
+                "<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>"
+                for row in body_rows
+            )
+            out.append(f'<div class="table-wrap"><table><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table></div>')
+            continue
+
         # Headings
         heading_match = re.match(r"^(#{1,3})\s+(.+)$", stripped)
         if heading_match:
@@ -332,6 +389,7 @@ def render_markdown(markdown_text: str) -> str:
                 not cur
                 or cur.startswith("```")
                 or cur.startswith("> ")
+                or re.match(r"^([-*_])\1{2,}$", cur)
                 or re.match(r"^#{1,3}\s+", cur)
                 or re.match(r"^[-*]\s+", cur)
                 or re.match(r"^\d+\.\s+", cur)

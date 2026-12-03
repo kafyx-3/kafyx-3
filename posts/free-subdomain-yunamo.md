@@ -1,6 +1,8 @@
 ---
 title: 🚀 Free Subdomain Baru: .loc.cc, .vvpp.cc, dan .abc.sd
 date: 2026-12-03
+created_at: 2026-12-03T12:30:48Z
+tags: freebies, dns
 summary: Yunamo menyediakan layanan subdomain gratis untuk developer, pelajar, dan proyek open-source dengan DNS lengkap dan dukungan DNSSEC.
 ---
 
