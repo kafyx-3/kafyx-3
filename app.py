@@ -11,6 +11,7 @@ import mimetypes
 import os
 from pathlib import Path
 from typing import Callable, Iterable
+from urllib.parse import parse_qs
 from wsgiref.simple_server import make_server
 
 _FILE_DIR = Path(__file__).resolve().parent
@@ -32,6 +33,7 @@ PROFILE = {
 
 def render_index() -> bytes:
     template = (TEMPLATES_DIR / "index.html").read_text(encoding="utf-8")
+    css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
     roles_html = "\n".join(
         f'        <li><span class="role">{html.escape(role)}</span>'
         f'<span class="sep">—</span>'
@@ -40,6 +42,7 @@ def render_index() -> bytes:
     )
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{STYLE}}", css)
         .replace("{{ROLES}}", roles_html)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
         .replace("{{GITHUB_LABEL}}", html.escape(PROFILE["github_label"]))
@@ -72,6 +75,10 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
 
     head_only = method == "HEAD"
     route = environ.get("PATH_INFO", "/")
+    if route in ("/api/index", "/api/index.py"):
+        qs_path = parse_qs(environ.get("QUERY_STRING", "")).get("path")
+        if qs_path and qs_path[0]:
+            route = qs_path[0]
 
     if route in ("/", "/index.html", "/api/index", "/api/index.py"):
         body = render_index()
