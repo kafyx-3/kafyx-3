@@ -10,10 +10,13 @@ from app import (
     PROFILE,
     STATIC_DIR,
     TEMPLATES_DIR,
+    THEME_INIT_JS,
+    render_404,
     render_index,
     render_post_page,
     render_posts_page,
     render_robots,
+    render_rss,
     render_sitemap,
 )
 from blog import list_posts
@@ -28,6 +31,7 @@ def render_static_admin() -> bytes:
     css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
         .replace("{{REPO}}", html.escape(GITHUB_REPO))
     )
@@ -39,8 +43,14 @@ def main() -> None:
         shutil.rmtree(OUT_DIR)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Home
+    # Home & Custom 404
     (OUT_DIR / "index.html").write_bytes(render_index())
+    (OUT_DIR / "404.html").write_bytes(render_404())
+
+    # Favicon
+    fav = STATIC_DIR / "favicon.svg"
+    if fav.is_file():
+        shutil.copy2(fav, OUT_DIR / "favicon.svg")
 
     # Blog index (keep Write -> /admin/ link active!)
     posts_out = OUT_DIR / "posts"
@@ -59,15 +69,16 @@ def main() -> None:
     admin_out.mkdir(parents=True, exist_ok=True)
     (admin_out / "index.html").write_bytes(render_static_admin())
 
-    # SEO & Google Search Console verification files
+    # SEO, RSS & Google Search Console verification files
     (OUT_DIR / "robots.txt").write_bytes(render_robots())
     (OUT_DIR / "sitemap.xml").write_bytes(render_sitemap())
+    (OUT_DIR / "rss.xml").write_bytes(render_rss())
     for verify_file in Path(__file__).resolve().parent.glob("google*.html"):
         shutil.copy2(verify_file, OUT_DIR / verify_file.name)
 
     (OUT_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
     (OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"Built _site/ with {len(posts)} post(s) + /admin/ for {CUSTOM_DOMAIN}")
+    print(f"Built _site/ with {len(posts)} post(s) + /admin/ + RSS + 404 for {CUSTOM_DOMAIN}")
 
 
 if __name__ == "__main__":

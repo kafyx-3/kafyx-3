@@ -11,7 +11,8 @@ import json
 import mimetypes
 import os
 import time
-from datetime import date
+from datetime import date, datetime, timezone
+from email.utils import format_datetime
 from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Callable, Iterable
@@ -31,6 +32,7 @@ SESSION_TTL_SECONDS = 60 * 60 * 24  # 24 hours
 MAX_BODY_BYTES = 1024 * 1024  # 1 MB
 
 SITE_URL = "https://kafyx3.loc.cc"
+THEME_INIT_JS = "(function(){try{var t=localStorage.getItem('kafyx_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}})();"
 
 PROFILE = {
     "name": "kafyx-3",
@@ -199,6 +201,50 @@ def render_sitemap() -> bytes:
     return xml.encode("utf-8")
 
 
+def render_rss() -> bytes:
+    posts = list_posts(POSTS_DIR)
+    items = []
+    for p in posts:
+        try:
+            dt = datetime.fromisoformat(p.date).replace(tzinfo=timezone.utc)
+            pub_date = format_datetime(dt)
+        except ValueError:
+            pub_date = format_datetime(datetime.now(timezone.utc))
+        link = f"{SITE_URL}/posts/{html.escape(p.slug)}/"
+        items.append(
+            "    <item>\n"
+            f"      <title>{html.escape(p.title)}</title>\n"
+            f"      <link>{link}</link>\n"
+            f"      <guid>{link}</guid>\n"
+            f"      <pubDate>{pub_date}</pubDate>\n"
+            f"      <description>{html.escape(p.summary or p.title)}</description>\n"
+            "    </item>"
+        )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "  <channel>\n"
+        f"    <title>{html.escape(PROFILE['name'])}</title>\n"
+        f"    <link>{SITE_URL}/</link>\n"
+        f"    <description>{html.escape(PROFILE['description'])}</description>\n"
+        f'    <atom:link href="{SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />\n'
+        + "\n".join(items)
+        + "\n  </channel>\n</rss>\n"
+    )
+    return xml.encode("utf-8")
+
+
+def render_404() -> bytes:
+    template = (TEMPLATES_DIR / "404.html").read_text(encoding="utf-8")
+    css = _read_css()
+    rendered = (
+        template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
+        .replace("{{STYLE}}", css)
+    )
+    return rendered.encode("utf-8")
+
+
 def render_index() -> bytes:
     template = (TEMPLATES_DIR / "index.html").read_text(encoding="utf-8")
     css = _read_css()
@@ -223,6 +269,7 @@ def render_index() -> bytes:
         .replace("{{META_DESC}}", html.escape(PROFILE["description"]))
         .replace("{{CANONICAL}}", f"{SITE_URL}/")
         .replace("{{JSON_LD}}", person_ld)
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
         .replace("{{ROLES}}", roles_html)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
@@ -272,10 +319,23 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
     if not show_admin_link:
         template = template.replace('<a class="nav-link muted" href="/admin/">Write</a>', "")
 
+    breadcrumb_ld = _safe_json_ld(
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": PROFILE["name"], "item": f"{SITE_URL}/"},
+                {"@type": "ListItem", "position": 2, "name": "Posts", "item": f"{SITE_URL}/posts/"},
+            ],
+        }
+    )
+
     rendered = (
         template.replace("{{NAME}}", author)
         .replace("{{META_DESC}}", html.escape(f"Stories, notes, and posts by {PROFILE['name']}."))
         .replace("{{CANONICAL}}", f"{SITE_URL}/posts/")
+        .replace("{{BREADCRUMB_LD}}", breadcrumb_ld)
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
         .replace("{{POSTS_HTML}}", posts_html)
     )
@@ -301,19 +361,53 @@ def render_post_page(post: Post) -> bytes:
             "author": {"@type": "Person", "name": PROFILE["name"], "url": f"{SITE_URL}/"},
         }
     )
+    breadcrumb_ld = _safe_json_ld(
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": PROFILE["name"], "item": f"{SITE_URL}/"},
+                {"@type": "ListItem", "position": 2, "name": "Posts", "item": f"{SITE_URL}/posts/"},
+                {"@type": "ListItem", "position": 3, "name": post.title, "item": canonical},
+            ],
+        }
+    )
+    others = [p for p in list_posts(POSTS_DIR) if p.slug != post.slug][:2]
+    if others:
+        cards = "\n".join(
+            f'          <a class="related-card" href="/posts/{html.escape(o.slug)}/">\n'
+            f'            <span class="related-title">{html.escape(o.title)}</span>\n'
+            f'            <span class="related-meta">{html.escape(_format_display_date(o.date))} &middot; {html.escape(estimate_read_time(o.content))}</span>\n'
+            f"          </a>"
+            for o in others
+        )
+        related_html = (
+            '      <section class="related-section">\n'
+            '        <h2 class="related-heading">More Posts</h2>\n'
+            '        <div class="related-grid">\n'
+            f"{cards}\n"
+            "        </div>\n"
+            "      </section>"
+        )
+    else:
+        related_html = ""
+
     rendered = (
         template.replace("{{NAME}}", author)
         .replace("{{STYLE}}", css)
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
         .replace("{{AUTHOR_INITIAL}}", initial)
         .replace("{{CANONICAL}}", html.escape(canonical))
         .replace("{{POST_DATE_ISO}}", html.escape(post.date))
         .replace("{{JSON_LD}}", post_ld)
+        .replace("{{BREADCRUMB_LD}}", breadcrumb_ld)
         .replace("{{POST_TITLE}}", html.escape(post.title))
         .replace("{{POST_SUMMARY}}", html.escape(summary_text))
         .replace("{{POST_DATE}}", html.escape(_format_display_date(post.date)))
         .replace("{{READ_TIME}}", html.escape(estimate_read_time(post.content)))
         .replace("{{POST_BODY}}", body_html)
+        .replace("{{RELATED_HTML}}", related_html)
     )
     return rendered.encode("utf-8")
 
@@ -324,6 +418,7 @@ def render_admin_login(error: str = "") -> bytes:
     error_html = f'    <p class="notice error">{html.escape(error)}</p>\n' if error else ""
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
         .replace("{{ERROR_HTML}}", error_html)
     )
@@ -367,6 +462,7 @@ def render_admin_dashboard(edit_slug: str = "", notice: str = "", is_error: bool
 
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{THEME_INIT}}", THEME_INIT_JS)
         .replace("{{STYLE}}", css)
         .replace("{{FORM_HEADING}}", f"Edit Post" if editing else "New Post")
         .replace("{{NOTICE_HTML}}", notice_html)
@@ -451,6 +547,14 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
     if route == "/sitemap.xml" and method in ("GET", "HEAD"):
         return _respond(start_response, "200 OK", render_sitemap(), "application/xml; charset=utf-8", head_only)
 
+    if route == "/rss.xml" and method in ("GET", "HEAD"):
+        return _respond(start_response, "200 OK", render_rss(), "application/rss+xml; charset=utf-8", head_only)
+
+    if route == "/favicon.svg" and method in ("GET", "HEAD"):
+        fav = STATIC_DIR / "favicon.svg"
+        if fav.is_file():
+            return _respond(start_response, "200 OK", fav.read_bytes(), "image/svg+xml; charset=utf-8", head_only)
+
     if route.startswith("/google") and route.endswith(".html") and "/" not in route.lstrip("/") and method in ("GET", "HEAD"):
         target = (BASE_DIR / route.lstrip("/")).resolve()
         if target.is_relative_to(BASE_DIR.resolve()) and target.is_file():
@@ -469,7 +573,7 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
             post = get_post(POSTS_DIR, slug)
             if post is not None:
                 return _respond(start_response, "200 OK", render_post_page(post), "text/html; charset=utf-8", head_only)
-        return _respond(start_response, "404 Not Found", b"Post Not Found", "text/plain; charset=utf-8", head_only)
+        return _respond(start_response, "404 Not Found", render_404(), "text/html; charset=utf-8", head_only)
 
     # --- Static Assets ---
     if route.startswith("/static/") and method in ("GET", "HEAD"):
@@ -634,7 +738,9 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
                 return _respond_json(start_response, {"ok": False, "error": "Not found"}, "404 Not Found")
             return _respond_json(start_response, {"ok": True, "deleted": slug})
 
-    return _respond(start_response, "404 Not Found", b"Not Found", "text/plain; charset=utf-8", head_only)
+    if route.startswith("/api/"):
+        return _respond_json(start_response, {"ok": False, "error": "Not found"}, "404 Not Found")
+    return _respond(start_response, "404 Not Found", render_404(), "text/html; charset=utf-8", head_only)
 
 
 app = application
