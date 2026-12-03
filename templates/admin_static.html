@@ -115,6 +115,7 @@
     const postsListEl = document.getElementById("admin-posts-list");
 
     let editingSha = null;
+    let editingCreatedAt = "";
 
     function todayIso() {
       return new Date().toISOString().slice(0, 10);
@@ -184,14 +185,16 @@
       return { meta, body: text.slice(end + 5).trim() };
     }
 
-    function buildMarkdown(title, postDate, summary, content) {
+    function buildMarkdown(title, postDate, createdAt, summary, content) {
       const cleanSummary = (summary || "").replace(/\n/g, " ").trim();
       const cleanTitle = title.replace(/\n/g, " ").trim();
-      return `---\ntitle: ${cleanTitle}\ndate: ${postDate}\nsummary: ${cleanSummary}\n---\n\n${content.trim()}\n`;
+      const ts = createdAt || new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+      return `---\ntitle: ${cleanTitle}\ndate: ${postDate}\ncreated_at: ${ts}\nsummary: ${cleanSummary}\n---\n\n${content.trim()}\n`;
     }
 
     function resetForm() {
       editingSha = null;
+      editingCreatedAt = "";
       formHeading.textContent = "New Post";
       publishBtn.textContent = "Publish Post";
       cancelEditBtn.classList.add("hidden");
@@ -272,6 +275,7 @@
       const { meta, body } = parseFrontmatter(raw);
 
       editingSha = data.sha;
+      editingCreatedAt = meta.created_at || "";
       formHeading.textContent = `Edit Post: ${slug}`;
       publishBtn.textContent = "Update Post";
       cancelEditBtn.classList.remove("hidden");
@@ -381,7 +385,7 @@
           }
         }
 
-        const markdown = buildMarkdown(title, postDate, summary, content);
+        const markdown = buildMarkdown(title, postDate, editingCreatedAt, summary, content);
         const body = {
           message: sha ? `Update post: ${slug}` : `Add post: ${slug}`,
           content: toBase64Utf8(markdown),

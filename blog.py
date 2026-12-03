@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import html
 import re
+import subprocess
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -18,6 +19,7 @@ class Post:
     date: str
     summary: str
     content: str
+    created_at: str = ""
 
     def to_dict(self, include_content: bool = True) -> dict:
         data = {
@@ -25,6 +27,7 @@ class Post:
             "title": self.title,
             "date": self.date,
             "summary": self.summary,
+            "created_at": self.created_at,
             "read_time": estimate_read_time(self.content),
         }
         if include_content:
@@ -74,29 +77,59 @@ def _format_frontmatter(post: Post) -> str:
     safe_title = post.title.replace("\n", " ").strip()
     safe_summary = post.summary.replace("\n", " ").strip()
     safe_date = post.date.replace("\n", " ").strip()
+    created_line = f"created_at: {post.created_at.strip()}\n" if post.created_at else ""
     return (
         f"---\n"
         f"title: {safe_title}\n"
         f"date: {safe_date}\n"
+        f"{created_line}"
         f"summary: {safe_summary}\n"
         f"---\n\n"
         f"{post.content.strip()}\n"
     )
 
 
+def _file_timestamp(path: Path, created_at: str) -> float:
+    if created_at:
+        try:
+            iso = created_at.strip().replace("Z", "+00:00")
+            return datetime.fromisoformat(iso).timestamp()
+        except ValueError:
+            pass
+    try:
+        res = subprocess.run(
+            ["git", "log", "--diff-filter=A", "-1", "--format=%ct", "--", str(path)],
+            cwd=str(path.parent.parent),
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        out = res.stdout.strip()
+        if out.isdigit():
+            return float(out)
+    except Exception:
+        pass
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
 def list_posts(posts_dir: Path) -> list[Post]:
     if not posts_dir.is_dir():
         return []
-    posts: list[Post] = []
+    entries: list[tuple[tuple[str, float, str], Post]] = []
     for path in posts_dir.glob("*.md"):
         slug = path.stem.lower()
         if not SLUG_RE.match(slug):
             continue
         post = get_post(posts_dir, slug)
         if post is not None:
-            posts.append(post)
-    posts.sort(key=lambda p: (p.date, p.slug), reverse=True)
-    return posts
+            ts = _file_timestamp(path, post.created_at)
+            entries.append(((post.date[:10], ts, post.slug), post))
+    entries.sort(key=lambda item: item[0], reverse=True)
+    return [post for _, post in entries]
 
 
 def get_post(posts_dir: Path, slug: str) -> Post | None:
@@ -116,6 +149,7 @@ def get_post(posts_dir: Path, slug: str) -> Post | None:
         date=meta.get("date") or date.today().isoformat(),
         summary=meta.get("summary") or _extract_summary(body),
         content=body,
+        created_at=meta.get("created_at", ""),
     )
 
 
@@ -138,12 +172,20 @@ def save_post(
     final_date = (post_date or date.today().isoformat()).strip()
     final_summary = (summary.strip() if summary and summary.strip() else _extract_summary(clean_content))
 
+    existing = get_post(posts_dir, final_slug)
+    created_at = (
+        existing.created_at
+        if existing and existing.created_at
+        else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+
     post = Post(
         slug=final_slug,
         title=clean_title,
         date=final_date,
         summary=final_summary,
         content=clean_content,
+        created_at=created_at,
     )
 
     posts_dir.mkdir(parents=True, exist_ok=True)
