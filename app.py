@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Callable, Iterable
 from wsgiref.simple_server import make_server
 
-BASE_DIR = Path(__file__).resolve().parent
+_FILE_DIR = Path(__file__).resolve().parent
+BASE_DIR = _FILE_DIR if (_FILE_DIR / "templates").is_dir() else Path.cwd()
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
@@ -72,7 +73,7 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
     head_only = method == "HEAD"
     route = environ.get("PATH_INFO", "/")
 
-    if route in ("/", "/index.html"):
+    if route in ("/", "/index.html", "/api/index", "/api/index.py"):
         body = render_index()
         return _respond(start_response, "200 OK", body, "text/html; charset=utf-8", head_only)
 
