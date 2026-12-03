@@ -6,6 +6,6 @@
 **Backend & Scraping** — Python, PHP, Playwright  
 **Cyber Security** — Web Pentester, Reverse Engineer
 
-[kafyx-3.vercel.app](https://kafyx-3.vercel.app/)
+[kafyx3.loc.cc](https://kafyx3.loc.cc/)
 
 </div>
