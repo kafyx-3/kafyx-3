@@ -33,7 +33,7 @@ Ini penjelasan konsep saja. Artikel ini tidak membahas langkah, perintah, atau c
 
 Di NodeSeek, komentar soal metode ini terbelah. Ada yang bilang bisa, ada yang bilang langsung gagal, dan ada peringatan kalau hasilnya bisa cuma label saja, atau tidak bisa dipakai di Antigravity.
 
-Di grup Telegram AJA SENDIRI, suasananya masih tahap coba-coba. Banyak yang minta tutor, ada yang lagi nyoba dan bilang nanti akan share kalau work, ada yang nanya soal port ke Mac, dan ada yang stuck di bagian 30GB yang tidak bisa dihapus.
+Di forum Telegram, suasananya masih tahap coba-coba. Banyak yang minta tutor, ada yang lagi nyoba dan bilang nanti akan share kalau work, ada yang nanya soal port ke Mac, dan ada yang stuck di bagian 30GB yang tidak bisa dihapus.
 
 Sampai artikel ini ditulis, belum ada bukti yang terverifikasi kalau metode ini work mulus dan bertahan.
 
