@@ -5,7 +5,17 @@ import html
 import shutil
 from pathlib import Path
 
-from app import POSTS_DIR, PROFILE, STATIC_DIR, TEMPLATES_DIR, render_index, render_post_page, render_posts_page
+from app import (
+    POSTS_DIR,
+    PROFILE,
+    STATIC_DIR,
+    TEMPLATES_DIR,
+    render_index,
+    render_post_page,
+    render_posts_page,
+    render_robots,
+    render_sitemap,
+)
 from blog import list_posts
 
 CUSTOM_DOMAIN = "kafyx3.loc.cc"
@@ -48,6 +58,10 @@ def main() -> None:
     admin_out = OUT_DIR / "admin"
     admin_out.mkdir(parents=True, exist_ok=True)
     (admin_out / "index.html").write_bytes(render_static_admin())
+
+    # SEO files
+    (OUT_DIR / "robots.txt").write_bytes(render_robots())
+    (OUT_DIR / "sitemap.xml").write_bytes(render_sitemap())
 
     (OUT_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
     (OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")

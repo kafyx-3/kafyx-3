@@ -30,10 +30,13 @@ SESSION_COOKIE_NAME = "kafyx_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24  # 24 hours
 MAX_BODY_BYTES = 1024 * 1024  # 1 MB
 
+SITE_URL = "https://kafyx3.loc.cc"
+
 PROFILE = {
     "name": "kafyx-3",
     "github_label": "github.com/kafyx-3",
     "github_url": "https://github.com/kafyx-3",
+    "description": "kafyx-3 — Web Dev (PHP, Laravel, Vue), Backend & Scraping (Python, PHP, Playwright), Cyber Security (Web Pentester, Reverse Engineer).",
     "roles": [
         ("Web Dev", "PHP, Laravel, Vue"),
         ("Backend & Scraping", "Python, PHP, Playwright"),
@@ -160,6 +163,42 @@ def _parse_json_or_form(environ: dict) -> dict[str, str]:
     return {k: vals[0] if vals else "" for k, vals in parsed.items()}
 
 
+def _safe_json_ld(data: dict) -> str:
+    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
+def render_robots() -> bytes:
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin/\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {SITE_URL}/sitemap.xml\n"
+    )
+    return content.encode("utf-8")
+
+
+def render_sitemap() -> bytes:
+    posts = list_posts(POSTS_DIR)
+    latest = posts[0].date if posts else date.today().isoformat()
+    urls = [
+        f"  <url><loc>{SITE_URL}/</loc><lastmod>{latest}</lastmod><priority>1.0</priority></url>",
+        f"  <url><loc>{SITE_URL}/posts/</loc><lastmod>{latest}</lastmod><priority>0.8</priority></url>",
+    ]
+    for p in posts:
+        urls.append(
+            f"  <url><loc>{SITE_URL}/posts/{html.escape(p.slug)}/</loc>"
+            f"<lastmod>{html.escape(p.date)}</lastmod><priority>0.7</priority></url>"
+        )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls)
+        + "\n</urlset>\n"
+    )
+    return xml.encode("utf-8")
+
+
 def render_index() -> bytes:
     template = (TEMPLATES_DIR / "index.html").read_text(encoding="utf-8")
     css = _read_css()
@@ -169,8 +208,21 @@ def render_index() -> bytes:
         f'<span class="stack">{html.escape(stack)}</span></li>'
         for role, stack in PROFILE["roles"]
     )
+    person_ld = _safe_json_ld(
+        {
+            "@context": "https://schema.org",
+            "@type": "Person",
+            "name": PROFILE["name"],
+            "url": f"{SITE_URL}/",
+            "sameAs": [PROFILE["github_url"]],
+            "description": PROFILE["description"],
+        }
+    )
     rendered = (
         template.replace("{{NAME}}", html.escape(PROFILE["name"]))
+        .replace("{{META_DESC}}", html.escape(PROFILE["description"]))
+        .replace("{{CANONICAL}}", f"{SITE_URL}/")
+        .replace("{{JSON_LD}}", person_ld)
         .replace("{{STYLE}}", css)
         .replace("{{ROLES}}", roles_html)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
@@ -222,6 +274,8 @@ def render_posts_page(show_admin_link: bool = True) -> bytes:
 
     rendered = (
         template.replace("{{NAME}}", author)
+        .replace("{{META_DESC}}", html.escape(f"Stories, notes, and posts by {PROFILE['name']}."))
+        .replace("{{CANONICAL}}", f"{SITE_URL}/posts/")
         .replace("{{STYLE}}", css)
         .replace("{{POSTS_HTML}}", posts_html)
     )
@@ -234,14 +288,29 @@ def render_post_page(post: Post) -> bytes:
     body_html = render_markdown(post.content)
     author = html.escape(PROFILE["name"])
     initial = html.escape(PROFILE["name"][0].lower()) if PROFILE["name"] else "k"
-    summary_block = html.escape(post.summary) if post.summary else ""
+    summary_text = post.summary or post.title
+    canonical = f"{SITE_URL}/posts/{post.slug}/"
+    post_ld = _safe_json_ld(
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": post.title,
+            "description": summary_text,
+            "datePublished": post.date,
+            "url": canonical,
+            "author": {"@type": "Person", "name": PROFILE["name"], "url": f"{SITE_URL}/"},
+        }
+    )
     rendered = (
         template.replace("{{NAME}}", author)
         .replace("{{STYLE}}", css)
         .replace("{{GITHUB_URL}}", html.escape(PROFILE["github_url"]))
         .replace("{{AUTHOR_INITIAL}}", initial)
+        .replace("{{CANONICAL}}", html.escape(canonical))
+        .replace("{{POST_DATE_ISO}}", html.escape(post.date))
+        .replace("{{JSON_LD}}", post_ld)
         .replace("{{POST_TITLE}}", html.escape(post.title))
-        .replace("{{POST_SUMMARY}}", summary_block)
+        .replace("{{POST_SUMMARY}}", html.escape(summary_text))
         .replace("{{POST_DATE}}", html.escape(_format_display_date(post.date)))
         .replace("{{READ_TIME}}", html.escape(estimate_read_time(post.content)))
         .replace("{{POST_BODY}}", body_html)
@@ -374,6 +443,13 @@ def application(environ: dict, start_response: Callable) -> Iterable[bytes]:
     qs = parse_qs(environ.get("QUERY_STRING", ""))
     if route in ("/api/index", "/api/index.py") and qs.get("path"):
         route = qs["path"][0]
+
+    # --- SEO Files ---
+    if route == "/robots.txt" and method in ("GET", "HEAD"):
+        return _respond(start_response, "200 OK", render_robots(), "text/plain; charset=utf-8", head_only)
+
+    if route == "/sitemap.xml" and method in ("GET", "HEAD"):
+        return _respond(start_response, "200 OK", render_sitemap(), "application/xml; charset=utf-8", head_only)
 
     # --- Public Pages ---
     if route in ("/", "/index.html", "/api/index", "/api/index.py") and method in ("GET", "HEAD"):
